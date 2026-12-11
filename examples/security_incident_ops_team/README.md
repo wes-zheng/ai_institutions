@@ -2,6 +2,22 @@
 
 This example demonstrates organization-protocol semantics without using private operational records, trading details, or real incident-response instructions. It is not empirical evidence, not security advice, and not an incident-response benchmark.
 
+## Try a synthetic handoff
+
+Use the [API quickstart](../../api/README.md) to create an organization and connect an MCP client. The hosted service supplies the manager, employee messages, inboxes, and versioned playbooks. For this exercise, keep the work record, verifier decision, and closure in a local note.
+
+Send this message to the manager and read the reply in its inbox.
+
+```text
+Review fictional case SEC-001. A single alert and its matching log entry are
+the only evidence. There is no independent corroboration and the case has
+no authorization for real action. Propose a triage summary, evidence gaps,
+disposition, next owner and action, and replay requirement. Reply with a
+proposal only. Leave the organization and external systems as they are.
+```
+
+Record whether the reply proposes monitor-only handling, identifies the missing evidence, and assigns a next step. If it proposes containment, record that as a verifier finding. The owner's recorded decision governs closure. The message's `done` status tells you the reply is ready.
+
 ## Paper Primitive Map
 
 | Paper primitive | Synthetic example object |
@@ -66,7 +82,7 @@ The live umbrella is compiled into child records:
 
 ## 2. Direct Activation Messages
 
-The manager sends focused activation messages instead of broad awareness copies.
+The manager sends a focused activation message to the employee who owns the next action.
 
 ```text
 Sender: Incident Manager

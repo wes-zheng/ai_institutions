@@ -54,6 +54,8 @@ Only the Organization Manager, or an explicitly delegated administration role, m
 - retire playbooks;
 - approve durable staffing-map changes.
 
+In Prompt Functions, the account owner's user key and the designated manager's employee key have access to privileged MCP tools. A delegated employee can prepare a change for approval. Privileged changes still require one of those keys.
+
 ## Trigger / When To Use
 
 Use this playbook before:
@@ -520,7 +522,7 @@ Manager write method for tool updates:
 
 - read the target employee's current tool-access list;
 - when using full tool replacement, pass the employee identifier and the full intended final tool list in the same write;
-- treat tool replacement as a full replacement, not a partial patch;
+- in Prompt Functions, replace the complete list of caller-configured tools. An empty list clears those tools and keeps the employee's built-in organization tools.
 - when restoring parity, the safest method is usually to start from the comparable live role's tool list and write the full intended final list;
 - do not omit tools you intend to preserve, because the write should reflect the entire target tool set.
 

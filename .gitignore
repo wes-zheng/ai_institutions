@@ -13,6 +13,7 @@ Thumbs.db
 *~
 
 # Local environment and secrets
+.python-version
 .env
 .env.*
 !.env.example

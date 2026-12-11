@@ -22,13 +22,19 @@ Not institutions in the legal or bureaucratic sense. I mean the small, durable c
 
 ---
 
+## Start here
+
+- **Read the report.** Open the [published PDF](technical_report/paper.pdf) for the study, its findings, and their limits.
+- **Walk through an example.** The [synthetic examples](examples/README.md) show how to record decisions and adapt the role and playbook templates.
+- **Try the reference implementation.** The [API quickstart](api/README.md) creates a test organization and connects it to an MCP client.
+
+Prompt Functions provides employee identities, roles, configurable tools, messages, inboxes, and versioned playbooks. Employee messages can carry uploaded images and PDFs, and inbox attachment keys can be reused to forward those files within the same account. The walkthrough shows how an operator or an application can use those building blocks to keep work records, review decisions, closure, and replay.
+
+The next planned prototype will use a manager and joint-specific employees to coordinate an SO-101 arm through a local controller. The experiment will test whether the system makes it clear who requested a move, who authorized it, and what happened.
+
 ## The 2-minute version
 
-Most agent demos ask:
-
-> Did the agent complete the task?
-
-Real work asks more annoying questions:
+When I ran the desk, I needed answers to questions like these.
 
 | Agent question | Work question |
 | --- | --- |
@@ -39,7 +45,7 @@ Real work asks more annoying questions:
 | Can it finish? | Who accepted closure? |
 | Can it produce output? | Was no-action the right output? |
 
-The last row is underrated. In real operations, the correct answer is often:
+On the desk, stopping or waiting was sometimes the right outcome.
 
 - do not send;
 - decline;
@@ -49,17 +55,13 @@ The last row is underrated. In real operations, the correct answer is often:
 - close with no downstream action;
 - replay later after ground truth arrives.
 
-If your AI system has no first-class way to represent those states, it will tend to create motion instead of accountable work.
+I wanted the work record to show why the work stopped and who would follow up.
 
 ---
 
 ## The bug I kept hitting
 
-The system did not fail only because an AI worker was dumb.
-
-It failed because the worker was operating inside a weak institution.
-
-Examples:
+I kept finding problems in how work was assigned, reviewed, and closed.
 
 1. **Broad intent did not become owned work.**  
    A manager-level request sounded clear in chat, but no child record had a precise owner, next action, and closure condition.
@@ -68,10 +70,10 @@ Examples:
    A worker could inspect data, but seeing data is not the same thing as being allowed to act on it.
 
 3. **Review was not a state.**  
-   A verifier could write comments, but unless the output became `accept`, `repair`, `reroute`, `decline`, `block`, or `approve`, no one knew what had actually happened.
+   A verifier could write comments and leave the decision ambiguous. A recorded outcome such as `accept`, `repair`, `reroute`, `decline`, `block`, or `approve` made the next step clearer.
 
 4. **Completion was not closure.**  
-   Agents love saying they are done. Work is only closed when the right owner or manager accepts the final state.
+   A worker can report completion before the responsible owner or manager accepts closure.
 
 5. **Memory was not doctrine.**  
    A lesson in chat helped the current conversation. It did not reliably change what the next worker would do.
@@ -159,24 +161,16 @@ The same pattern shows up in security operations, software release review, compl
 
 ## What changed after adding the institutional layer?
 
-The report is careful about evidence. This was not a randomized benchmark and not a deployment-wide causal proof.
-
-Still, the audits found useful bounded signals.
+The counts below come from one sprint in the field study.
 
 | Finding | Evidence in the report | Safe interpretation |
 | --- | --- | --- |
-| Manager closure became visible. | A pre/pressure sample showed **12/43** closure-state failures or complete/open pressures. A post-gate sample showed **0/36** such failures. | In the coded samples, the closure gate made final state auditable. |
-| Mature work paths exposed final state. | **20/20** final live dispositions reached manager verification, with **0/20** unresolved review gaps after final closeout. | The selected mature closeout window was auditable. |
-| No-action became first-class. | In one mature window, **6/6** applicable no-execution paths had explicit no-action or no-replay treatment. | The system could represent “do nothing” as a real outcome. |
-| Replay became separable from live work. | **14/14** ordered/replay paths were replay-closed in the selected mature window. | Outcome reconciliation became a separate state, not a chat afterthought. |
-| Message discipline became inspectable. | A post-window inbox audit sampled **220** rows across **11** AI employees, with **218** eligible work-trigger opportunities and no stale/superseded action observed. | Strong post-window auditability, without a matched historical denominator. |
-| The broader corpus reduced cherry-pick concern. | A private expanded audit covered **237** Linear-traceable issue IDs across several strata. | Better than selected-window-only evidence, but still not a random full-corpus estimate. |
+| Manager closure became visible. | **20/20** final live dispositions in the selected sprint were manager-reviewed. **0/20** remained complete-but-open after final closeout. | The records distinguish a worker finishing from the manager accepting closure. |
+| No-action became first-class. | **6/6** no-execution paths in the selected sprint documented their rationale and why replay was unnecessary. | The records made stopping reviewable. |
+| Replay became separable from live work. | **14/14** executed paths in the selected sprint were closed after replay. | The records link delayed outcomes to the actions that preceded them. |
+| Work activation was recorded. | **20/20** child records in the selected sprint recorded direct activation. | The workboard made activation visible for those records. |
 
-The conservative takeaway:
-
-> Institutional controls did not prove that the AI was “better” in every sense. They made the work more inspectable, more stoppable, and more governable.
-
-For real AI work, that matters.
+In that sample, I could trace who accepted closure, why work stopped, and which outcomes were replayed.
 
 ---
 
@@ -186,9 +180,7 @@ Imagine you ask an AI worker:
 
 > “Review this customer-impact incident and send the update.”
 
-A normal agent stack might produce a polished message.
-
-An institutional stack asks:
+When I review a handoff like this, I want the work record to answer a few questions.
 
 ```text
 Who owns the incident record?
@@ -201,7 +193,7 @@ Who can close the work?
 After the incident resolves, does replay change the playbook?
 ```
 
-That can sound bureaucratic. But it is exactly the difference between “an AI wrote something” and “the work survived contact with operations.”
+Those answers help the reviewer decide whether to send the update or keep the work open.
 
 ---
 
@@ -242,7 +234,7 @@ work_record:
   replay_rule: "after outcome, classify lesson as playbook change or case-only"
 ```
 
-Now force every AI output to end with this:
+At a handoff or decision, ask the worker to record these fields.
 
 ```yaml
 institutional_state:
@@ -257,7 +249,7 @@ institutional_state:
   doctrine_mutation_candidate: role/playbook/tool/message/workboard/topology/staffing/case-only/none
 ```
 
-This one change catches a surprising amount of fake progress.
+The template makes missing evidence, approvals, and next actions easier to spot.
 
 ---
 
@@ -303,13 +295,11 @@ If the answer is “the AI remembers,” that is not enough. Memory is private c
 | [`technical_report/paper.md`](technical_report/paper.md) | manuscript source |
 | [`technical_report/paper.tex`](technical_report/paper.tex) | generated LaTeX artifact |
 | [`technical_report/references.bib`](technical_report/references.bib) | bibliography |
-| [`examples/`](examples/) | synthetic, non-trading examples for trying the idea safely |
-| [`examples/security_incident_ops_team/`](examples/security_incident_ops_team/) | example of institutional-control semantics in a security-incident workflow |
-| [`api/`](api/) | minimal public setup notes for the reference implementation |
+| [`examples/`](examples/README.md) | synthetic walkthroughs and reusable playbook templates |
+| [`api/`](api/README.md) | account, organization, and MCP setup for the hosted reference implementation |
 | [`CITATION.cff`](CITATION.cff) | citation metadata |
 | [`LICENSE`](LICENSE) | CC BY 4.0 license for the public paper, docs, and examples |
 
-Start with the report if you want the research argument. Start with the security-incident example if you want the fastest non-trading way to test the mental model.
 
 ---
 
@@ -334,9 +324,7 @@ The claim is narrower and, I think, more useful:
 
 ## Why I think this matters for human work
 
-The optimistic version of AI at work is not “replace the whole team with a swarm of agents.”
-
-The useful version is more boring and more powerful:
+I look for improvements that show up in the team's day-to-day work.
 
 - fewer orphaned tasks;
 - fewer stale handoffs;
@@ -369,9 +357,7 @@ Human organizations already learned that work needs ownership, review, escalatio
 
 ### Is this just bureaucracy?
 
-Bad institutional control is bureaucracy.
-
-Good institutional control is the smallest set of durable fields needed to prevent fake progress, unauthorized action, stale work, and forgotten learning.
+I try to keep the record short. Each required field should help someone decide, act, or verify what happened.
 
 ### Why use the word “employee”?
 
@@ -379,7 +365,7 @@ Only as an operational term. An AI employee here means a persistent institutiona
 
 ### Can I use this without building a whole platform?
 
-Yes. Start with a work-record template and force every AI output to declare owner, evidence, authority, no-action, closure, and replay state.
+Yes. Start with a work-record template and use it to capture ownership, evidence, authority, no-action, closure, and replay at each handoff or decision.
 
 You can do this in a spreadsheet, issue tracker, Markdown file, or ticket system.
 
@@ -401,22 +387,6 @@ I would love feedback on these:
 4. When should a replay result mutate doctrine versus stay case-only?
 5. Can agent benchmarks include ownership, authority, closure, and replay, not only task success?
 6. What does a good “AI organization protocol” look like above MCP, A2A, workflows, and agent SDKs?
-
----
-
-## Suggested reading path
-
-For a quick read:
-
-1. Read this README.
-2. Skim the abstract in [`technical_report/paper.pdf`](technical_report/paper.pdf).
-3. Open [`examples/security_incident_ops_team/`](examples/security_incident_ops_team/) and map the primitives to your own workflow.
-
-For the full argument:
-
-1. Read [`technical_report/paper.md`](technical_report/paper.md).
-2. Look at the evidence tables and limitations.
-3. Try rewriting one of your AI workflows with `WorkRecord`, `VerifierDecision`, `NoActionState`, `ClosureDecision`, and `ReplayRecord`.
 
 ---
 
