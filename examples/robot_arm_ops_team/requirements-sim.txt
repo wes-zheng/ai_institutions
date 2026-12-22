@@ -1,0 +1,10 @@
+mcp==1.30.0
+starlette==1.10.0
+uvicorn==0.56.0
+websockets==17.4
+httpx==0.29.0
+python-dotenv==1.2.4
+markdown-it-py==4.3.0
+qrcode==8.2
+pillow==13.0.0
+pywin32>=310; sys_platform == "win32"

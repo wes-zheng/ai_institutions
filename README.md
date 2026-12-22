@@ -25,12 +25,14 @@ Not institutions in the legal or bureaucratic sense. I mean the small, durable c
 ## Start here
 
 - **Read the report.** Open the [published PDF](technical_report/paper.pdf) for the study, its findings, and their limits.
-- **Walk through an example.** The [synthetic examples](examples/README.md) show how to record decisions and adapt the role and playbook templates.
+- **Walk through an example.** The [examples](examples/README.md) include a synthetic incident review, a runnable robot arm simulator and reusable playbooks.
 - **Try the reference implementation.** The [API quickstart](api/README.md) creates a test organization and connects it to an MCP client.
 
 Prompt Functions provides employee identities, roles, configurable tools, messages, inboxes, and versioned playbooks. Employee messages can carry uploaded images and PDFs, and inbox attachment keys can be reused to forward those files within the same account. The walkthrough shows how an operator or an application can use those building blocks to keep work records, review decisions, closure, and replay.
 
-The next planned prototype will use a manager and joint-specific employees to coordinate an SO-101 arm through a local controller. The experiment will test whether the system makes it clear who requested a move, who authorized it, and what happened.
+In [Robot Arm Operations](examples/robot_arm_ops_team/README.md), I’m exploring whether an AI organization can improve the way it works much like a human team does. After each completed or blocked task, the manager asks the Learning Specialist to review what happened. The manager can turn a lesson into a revised playbook or role. On the next comparable task, the team checks whether the change helped.
+
+Try [one free 5° move](examples/robot_arm_ops_team/README.md#start-in-simulation) without hardware or an account. Then [ask the hosted team for the same move](examples/robot_arm_ops_team/README.md#try-one-hosted-move). If you want the team to work differently, [tell the manager](examples/robot_arm_ops_team/README.md#ask-the-manager-to-change-how-the-team-works) in your own words. No Markdown editing is required. You can also [share a reproducible experiment](CONTRIBUTING.md).
 
 ## The 2-minute version
 
@@ -295,10 +297,10 @@ If the answer is “the AI remembers,” that is not enough. Memory is private c
 | [`technical_report/paper.md`](technical_report/paper.md) | manuscript source |
 | [`technical_report/paper.tex`](technical_report/paper.tex) | generated LaTeX artifact |
 | [`technical_report/references.bib`](technical_report/references.bib) | bibliography |
-| [`examples/`](examples/README.md) | synthetic walkthroughs and reusable playbook templates |
+| [`examples/`](examples/README.md) | incident walkthrough, robot arm dashboard and reusable playbooks |
 | [`api/`](api/README.md) | account, organization, and MCP setup for the hosted reference implementation |
 | [`CITATION.cff`](CITATION.cff) | citation metadata |
-| [`LICENSE`](LICENSE) | CC BY 4.0 license for the public paper, docs, and examples |
+| [Licenses](#license) | Terms for the writing, robot software and bundled assets |
 
 
 ---
@@ -402,7 +404,7 @@ For structured metadata, see [`CITATION.cff`](CITATION.cff).
 
 ## License
 
-The public paper, documentation, and examples are released under the license in [`LICENSE`](LICENSE).
+The paper, documentation, written examples, roles and playbooks are licensed under [CC BY 4.0](LICENSE). The original Robot Arm Operations software and tests use the [MIT License](examples/robot_arm_ops_team/LICENSE). The [bundled assets](examples/robot_arm_ops_team/README.md#licenses) retain their own licenses.
 
 ---
 

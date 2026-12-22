@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Robot Arm Operations · SO-101</title>
+  <link rel="stylesheet" href="/studio.css">
+  <link rel="icon" href="data:,">
+  <script type="module" src="/studio.js"></script>
+</head>
+<body>
+<header>
+  <div class="top wrap">
+    <div class="brand"><span data-icon="arm"></span>Robot Arm Operations</div>
+    <nav aria-label="Dashboard">
+      <a href="#control">Robot Control</a><a href="#organization">AI Organization</a>
+      <a href="#activity">Task Board</a><a href="#inspector">Server Inspector</a><a href="#setup">Setup</a>
+    </nav>
+    <div class="row stop-group">
+      <div class="mode-panel">
+        <span id="mode">Connecting…</span>
+        <div id="grantControls" class="row" role="group" aria-label="Current motion grant" hidden>
+          <button id="revokeControl" title="End this grant now and request a hold at the measured pose">Revoke control</button>
+        </div>
+      </div>
+      <button class="stop" id="stop" aria-label="Emergency stop" aria-keyshortcuts="Escape" title="Cancel motion and request a software hold at the measured position. Motors may remain powered.">
+        <span data-icon="stop"></span><span>Emergency stop<small>Shortcut · Esc</small></span>
+      </button>
+    </div>
+  </div>
+  <div id="grantEnded" hidden>
+    <div class="wrap row">
+      <div role="status"><strong>Motion grant ended</strong> · <span id="grantReason"></span></div>
+      <span id="grantTask"></span>
+      <button id="dismissGrant" class="flat" aria-label="Dismiss motion grant notice"><span data-icon="close"></span></button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div id="offline" class="alert" hidden role="alert">Dashboard disconnected. Reconnecting… Use the physical cutoff if needed.</div>
+  <div id="fault" class="alert between" hidden>
+    <div>
+      <strong id="faultReason" role="alert"></strong>
+      <p id="faultHelp"></p>
+      <p id="stale" hidden>Motor readings are out of date. Check the power and USB connection.</p>
+    </div>
+    <button id="recover" aria-describedby="faultHelp"></button>
+  </div>
+  <p id="historyWarning" class="warning" role="alert" hidden></p>
+  <section id="control">
+    <div class="section-head">
+      <div class="row"><h1>SO-101</h1><span class="tag" id="model">Follower</span></div>
+      <div class="row statuses">
+        <a id="robotStatus" href="#setup">Arm offline</a>
+        <button id="cameraStatus" class="flat">Camera off</button>
+        <a id="tunnelStatus" href="#setup">Tunnel off</a>
+      </div>
+    </div>
+    <div class="workspace">
+      <article class="viewer">
+        <div class="card-head">
+          <h2><span data-icon="arm"></span>3D arm view</h2>
+          <button class="icon" id="expand" data-view="arm" aria-label="Expand arm view" title="Expand arm view"><span data-icon="expand"></span></button>
+        </div>
+        <div class="scene" id="scene">
+          <canvas id="arm" tabindex="0" aria-label="SO-101 follower diagram. Use arrows to rotate the view and Home to reset." title="Drag to rotate the view. Double-click to reset."></canvas>
+          <div class="scene-tag"><span id="viewLabel">Arm diagram</span><span id="armHint">Loading…</span></div>
+        </div>
+        <div id="gripperPose" class="between" hidden>
+          <div><h3>Gripper pose <small class="muted">· estimated</small></h3><div id="xyz" class="row"></div></div>
+          <button id="openPreview" type="button">Preview move</button>
+        </div>
+      </article>
+      <article id="cameraPanel" class="viewer">
+        <div class="card-head">
+          <h2><span data-icon="camera"></span>Camera</h2>
+          <div class="row">
+            <select id="source" aria-label="Camera source">
+              <option value="">Camera off</option><option value="webcam">Computer camera</option><option value="phone">Phone camera</option>
+            </select>
+            <button class="icon" id="expandCamera" data-view="camera" aria-label="Expand camera view" title="Expand camera view" disabled><span data-icon="expand"></span></button>
+          </div>
+        </div>
+        <div class="scene" id="cameraScene" hidden>
+          <img id="preview" alt="Live view of workspace" hidden>
+          <button id="capture"><span data-icon="camera"></span>Capture</button>
+          <div class="overlay" id="cameraHint" hidden><span id="cameraHintText"></span><button id="resume">Reconnect</button></div>
+        </div>
+        <div class="gallery" hidden>
+          <div><h3>Captures</h3><span class="muted" id="count">Recent</span></div>
+          <div id="photos"></div>
+        </div>
+      </article>
+      <article class="joints">
+        <div class="card-head">
+          <div class="switch" role="group" aria-label="Joint panel">
+            <button aria-pressed="true" id="manualView">Controls</button>
+            <button aria-pressed="false" id="testView">Joint tests</button>
+          </div>
+          <button id="motors" class="primary" disabled>Connect arm</button>
+        </div>
+        <div id="axes" aria-label="Joint controls"></div>
+        <div id="jointTests" hidden>
+          <h2>Move and return</h2>
+          <p class="muted">Each joint moves about 10°, holds for one second, then returns. Check one joint or all six in sequence.</p>
+          <div class="row">
+            <select id="testChoice" aria-label="Joints to test"></select>
+            <button class="primary" id="runTest" disabled>Run test</button>
+          </div>
+          <div id="testStatus" role="status"></div>
+          <div class="scroll">
+            <table aria-label="Joint test results in encoder counts">
+              <thead><tr><th>Joint</th><th>Start</th><th>Moved</th><th>Return</th><th>Result</th></tr></thead>
+              <tbody id="measurements"></tbody>
+            </table>
+          </div>
+          <p class="muted">Encoder counts · Tolerance ±24. <a href="#inspector/events" id="jointEvents">View events</a></p>
+        </div>
+      </article>
+    </div>
+    <details id="telemetry">
+      <summary><span data-icon="pulse"></span>Motor diagnostics<span class="muted">Live readings</span></summary>
+      <div class="scroll" tabindex="0" role="region" aria-label="Motor readings"><table aria-label="Motor diagnostics">
+        <thead><tr><th>Joint</th><th>Encoder</th><th>Speed</th><th>Load</th><th>Current</th><th>Temp. (°C)</th><th>Voltage (V)</th><th>Torque</th><th>Fault</th></tr></thead>
+        <tbody id="sensors"></tbody>
+      </table></div>
+      <p class="muted">Speed, load and current use raw servo readings.</p>
+    </details>
+    <article class="chat" hidden>
+      <div class="card-head">
+        <h2><span data-icon="chat"></span>Messages</h2>
+        <select id="recipient" aria-label="Message recipient">
+          <option value="">General Manager</option>
+          <option value="load">Load team…</option>
+        </select>
+        <a id="viewProfile" href="#organization">View profile ↗</a>
+      </div>
+      <form id="composer">
+        <textarea id="request" rows="2" required placeholder="Ask the manager to inspect the workspace or coordinate a task…" aria-label="Message to the manager"></textarea>
+        <div class="chat-actions">
+          <div class="row">
+            <button type="button" id="attach"><span data-icon="clip"></span>Attach capture</button>
+            <div class="message-notes">
+              <span id="messageHint" class="muted"></span>
+              <span id="messageCost"></span>
+            </div>
+          </div>
+          <div class="row">
+            <div class="motion-choice">
+              <label class="motion-option"><input type="checkbox" id="allowMotion" checked aria-describedby="motionScope messageHint">Allow motion</label>
+              <small id="motionScope" class="muted"></small>
+            </div>
+            <button id="send" class="primary" disabled aria-describedby="messageHint messageCost">Send message</button>
+          </div>
+        </div>
+      </form>
+      <div class="between inbox-bar">
+        <h3>Inbox</h3>
+        <button id="refreshInbox" class="flat"><span data-icon="refresh"></span><span>Load inbox</span></button>
+      </div>
+      <div id="trackingError" class="row warning" role="status" hidden></div>
+      <div id="controlInbox" class="inbox" aria-label="General Manager inbox"></div>
+    </article>
+  </section>
+  <section id="organization" hidden>
+    <div class="section-head"><h1 id="orgName">AI Organization</h1><button id="refreshOrg"><span data-icon="refresh"></span><span>Refresh team</span></button></div>
+    <div class="split">
+      <article class="directory"><h2>Team</h2><div id="roster"></div><h2>Playbooks</h2><div id="books"></div></article>
+      <article id="reader" class="reader"></article>
+    </div>
+  </section>
+  <section id="activity" hidden>
+    <div class="section-head">
+      <h1>Task Board</h1>
+    </div>
+    <p id="boardWarning" role="alert" class="warning" hidden></p>
+    <article class="board-intro" id="boardIntro">
+      <span data-icon="file"></span>
+      <div><h2>No tasks yet</h2>
+        <p class="muted">Send the manager a message with Allow motion checked to start a task. Follow-ups stay on the same ticket until the grant ends.</p>
+      </div>
+    </article>
+    <div class="split" id="board" hidden>
+      <article id="taskIndex">
+        <div class="between"><h2>Recent tasks</h2><span id="taskCount" class="tag"></span></div>
+        <input type="search" id="taskSearch" aria-label="Find a task" placeholder="Search objectives or IDs">
+        <div id="tickets"></div>
+      </article>
+      <article id="taskFile" tabindex="-1" hidden>
+        <div id="taskHeader" class="between">
+          <div class="row"><div id="taskStatus" class="row"></div><span id="ticketGrant" class="muted"></span></div>
+          <button id="copyTask" aria-label="Copy task ID" title="Copy task ID"><code id="taskId"></code><span data-icon="copy"></span></button>
+        </div>
+        <div id="taskBrief"></div>
+        <div id="taskViews" role="group" aria-label="Task views">
+          <button aria-controls="taskHistory">History</button>
+          <button aria-controls="taskMessages">Team messages</button>
+          <button aria-controls="taskEvents">Event log</button>
+          <button aria-controls="sessionEvidence">Progress &amp; timing</button>
+        </div>
+        <ol id="taskHistory" class="task-view" tabindex="0" aria-label="Task history" hidden></ol>
+        <div id="taskMessages" class="task-view" tabindex="0" aria-label="Team messages" hidden>
+          <div class="between">
+            <p class="muted">Newest first. Done applies to one message. Check measurements and photos to verify the goal.</p>
+            <button id="refreshTask"><span data-icon="chat"></span>Check inboxes</button>
+          </div>
+          <div id="taskInbox"></div>
+        </div>
+        <div id="taskEvents" class="task-view" tabindex="0" aria-label="Event log" hidden>
+          <div id="eventLog" class="activity">
+            <div class="row filters">
+              <select id="kind" aria-label="Event type"><option value="">All types</option></select>
+              <select id="jointFilter" aria-label="Joint filter"><option value="">All joints</option></select>
+              <select id="outcome" aria-label="Outcome"><option value="">All outcomes</option></select>
+              <span class="muted" id="eventScope"></span>
+            </div>
+            <div id="events"></div>
+            <button id="olderEvents" hidden>Show older events</button>
+          </div>
+        </div>
+        <div id="sessionEvidence" class="task-view" tabindex="0" aria-label="Progress &amp; timing" hidden>
+          <div id="taskProgress">
+            <dl id="moveTiming" aria-label="Motion timing"></dl>
+            <dl id="latestResults" aria-label="Latest results"></dl>
+            <details>
+              <summary>Messages and photos</summary>
+              <dl id="messageStats"></dl>
+              <p class="muted">Message times include waiting and can overlap. Photos taken during the grant may be unrelated. Choose Check inboxes in Team messages to refresh replies.</p>
+            </details>
+          </div>
+          <div class="between"><h3>Activity timeline</h3><span class="muted">Newest first</span></div>
+          <div id="timeline"></div>
+        </div>
+      </article>
+    </div>
+  </section>
+  <section id="inspector" hidden>
+    <div class="section-head">
+      <h1>Server Inspector</h1><span class="tag" id="inspectorMode"></span>
+    </div>
+    <div id="inspectorViews" role="group" aria-label="Server Inspector views">
+      <a href="#inspector" aria-controls="toolPanel" aria-label="MCP tools">
+        <span data-icon="terminal"></span><strong>MCP tools</strong><span class="muted">Run a tool and inspect its response</span>
+      </a>
+      <a href="#inspector/data" aria-controls="localData" aria-label="Local data">
+        <span data-icon="database"></span><strong>Local data</strong><span class="muted">Review saved captures and storage</span>
+      </a>
+      <a href="#inspector/events" aria-controls="allEvents" aria-label="All events">
+        <span data-icon="pulse"></span><strong>All events</strong><span class="muted">Trace robot and server activity</span>
+      </a>
+    </div>
+    <article id="allEvents" hidden>
+      <div id="serverEvents" class="task-view" tabindex="0" aria-label="All events"></div>
+    </article>
+    <div id="localData" class="inspector-grid" hidden>
+      <article>
+        <div class="card-head"><h2><span data-icon="file"></span>On this computer</h2><span class="tag">Read only</span></div>
+        <div class="storage-info">
+          <p id="storageScope" class="muted"></p>
+          <dl id="recordCounts"></dl>
+          <a href="#activity" id="inspectBoard">Open Task Board ↗</a>
+          <h3>Files in local/</h3>
+          <dl id="localFiles"></dl>
+          <p class="muted">File sizes include all organizations. API keys are hidden. Only requested stills are saved.</p>
+        </div>
+      </article>
+      <article>
+        <div class="card-head"><h2><span data-icon="camera"></span>Saved captures</h2><span id="archiveCount" class="muted"></span></div>
+        <div id="savedPhotos"></div>
+        <div id="archivePages" class="row" hidden>
+          <button id="newerPhotos">Newer</button><span id="photoPage" class="muted"></span><button id="olderPhotos">Older</button>
+        </div>
+      </article>
+    </div>
+    <div class="inspector-grid" id="toolPanel">
+      <article>
+        <div class="card-head">
+          <h2><span data-icon="arm"></span>Robot tools</h2><span id="inspectorScope" class="muted">Local operator</span>
+        </div>
+        <form id="inspectorForm">
+          <label>Tool<select id="inspectorTool" disabled></select></label>
+          <p id="toolDescription"></p>
+          <button type="button" id="refreshTools" hidden>Retry loading tools</button>
+          <fieldset id="inspectorArgs" disabled hidden>
+            <label>Joint<select name="joint"></select></label>
+            <label><span id="targetLabel">Target</span><input name="target" type="number" step="any" required aria-describedby="targetRange"></label>
+            <p id="targetRange" class="muted"></p>
+            <div id="contactOption" hidden>
+              <label><input type="checkbox" name="detect" aria-describedby="contactHint">Detect contact</label>
+              <p class="muted" id="contactHint"></p>
+            </div>
+            <label>State revision<input name="state_revision" type="number" readonly></label>
+            <p class="muted" id="revisionHint"></p>
+          </fieldset>
+          <fieldset id="inspectorGroup" hidden disabled></fieldset>
+          <p id="toolHint" class="muted"></p>
+          <button class="primary" id="runTool" aria-describedby="toolHint" disabled>Run tool</button>
+          <details id="toolSchema" hidden>
+            <summary>Input and output schemas</summary>
+            <pre tabindex="0"></pre>
+          </details>
+        </form>
+      </article>
+      <article>
+        <div class="card-head">
+          <h2><span data-icon="pulse"></span>Last exchange</h2>
+          <div class="row" role="status"><span class="muted" id="rpcTiming"></span><span class="tag" id="rpcStatus">Waiting</span></div>
+        </div>
+        <div id="exchange">
+          <code id="rpcMethod"></code>
+          <p id="rpcMessage"></p>
+          <div class="between"><h3>Request</h3><button id="copyRequest" aria-label="Copy request" disabled><span data-icon="copy"></span>Copy</button></div>
+          <pre id="rpcRequest" tabindex="0" aria-label="JSON-RPC request"></pre>
+          <div class="between"><h3>Response</h3><button id="copyResponse" aria-label="Copy response" disabled><span data-icon="copy"></span>Copy</button></div>
+          <pre id="rpcResponse" tabindex="0" aria-label="JSON-RPC response"></pre>
+        </div>
+      </article>
+    </div>
+  </section>
+  <section id="setup" hidden>
+    <div class="section-head"><h1>Setup</h1></div>
+    <div class="setup-grid">
+      <article class="settings">
+        <div class="between">
+          <h2><span data-icon="team"></span>Prompt Functions</h2>
+          <span id="orgBadge" class="tag">Not connected</span>
+        </div>
+        <p class="muted">Connect a manager and three specialists. Local controls work without an account.</p>
+        <form id="settings">
+          <fieldset id="orgFields">
+            <div class="between key-label">
+              <label for="ownerKey">User API key</label>
+              <a id="getKey" href="https://github.com/wes-zheng/ai_institutions/blob/main/api/README.md#1-create-an-account-and-sign-in" target="_blank" rel="noopener noreferrer">Get a key · Steps 1–2 ↗</a>
+            </div>
+            <input id="ownerKey" type="password" name="owner_key" aria-describedby="orgHint" placeholder="Paste your Prompt Functions key" required autocomplete="new-password">
+            <p class="muted" id="orgHint">Connecting saves your API key in plain text on this computer in local/.config.</p>
+            <p class="muted" id="activeTeam" hidden></p>
+            <div id="billing" hidden>
+              <div class="between">
+                <strong id="balance" role="status"></strong>
+                <button type="button" class="flat" id="refreshCredits" hidden>Retry</button>
+              </div>
+              <span id="billingHint" class="muted"></span>
+              <button type="button" class="flat" id="manageKeys">Manage provider keys</button>
+            </div>
+            <div id="orgPicker" hidden>
+              <label>Organization<select name="organization_id" disabled required></select></label>
+            </div>
+            <div id="orgCreate" hidden>
+              <label>Organization name<input name="organization_name" value="Robot Arm Operations" autocomplete="off" maxlength="256" disabled required></label>
+              <p class="muted">Start with account credits. You can add OpenAI or Anthropic keys after connecting.</p>
+            </div>
+            <div class="row" id="orgOptions" hidden>
+              <button type="button" class="flat" id="newOrg">Create organization</button>
+              <button type="button" class="flat" id="reloadOrgs"><span data-icon="refresh"></span>Refresh list</button>
+            </div>
+            <p class="warning" id="orgError" role="alert" hidden></p>
+            <div class="row actions">
+              <button class="primary" id="connectOrg">List organizations</button>
+              <button type="button" class="flat" id="forgetOrg" hidden>Clear saved connection</button>
+            </div>
+          </fieldset>
+        </form>
+      </article>
+      <article class="settings">
+        <div class="between">
+          <h2><span data-icon="arm"></span>SO-101 follower</h2>
+          <span class="tag" id="armBadge">Offline</span>
+        </div>
+        <p class="muted" id="armDesc">Connect over USB to inspect the arm, control each joint and run movement tests on this computer.</p>
+        <form id="armSettings">
+          <div id="deviceFields">
+            <label>Serial port
+              <select id="ports" required></select>
+            </label>
+            <input name="port" aria-label="Custom serial port" placeholder="Enter the serial port" autocomplete="off" required hidden disabled>
+            <label>Calibration ID
+              <select id="calibrations" required></select>
+            </label>
+            <input name="robot_id" aria-label="Custom calibration ID" placeholder="so101" autocomplete="off" required hidden disabled>
+            <div id="scanRow" class="row">
+              <button id="scan" type="button"><span data-icon="refresh"></span>Scan again</button>
+              <span class="muted" id="discovery" role="status">Looking for devices…</span>
+            </div>
+            <details id="findHelp">
+              <summary>Which port and calibration should I use?</summary>
+              <p>With the arm disconnected, scan once before plugging in its USB cable and again after. Choose the port marked New. Scanning never opens a port or starts a motor.</p>
+              <p>Choose the ID used when you calibrated this follower in LeRobot. The ID is the filename without <code>.json</code>. The default folder is <code>~/.cache/huggingface/lerobot/calibration/robots/so_follower</code>. You can also enter an ID manually.</p>
+            </details>
+          </div>
+          <p id="motorStatus" class="muted" hidden></p>
+          <p class="warning" id="armError" role="alert" hidden></p>
+        </form>
+        <details id="motorTuning">
+          <summary>Motor tuning <span class="tag" id="tuningStatus"></span></summary>
+          <p class="muted" id="tuningGuide"></p>
+          <button id="readGains" hidden>Read gains</button>
+          <form id="tuningForm" hidden>
+            <label>Joint<select id="tuningJoint"></select></label>
+            <div class="gains" aria-label="Servo gains">
+              <span>Current P<strong id="currentP"></strong></span>
+              <span>I<strong id="currentI"></strong></span>
+              <span>D<strong id="currentD"></strong></span>
+              <span>Original P<strong id="originalP"></strong></span>
+            </div>
+            <label>New P · 1–32<input id="newP" type="number" inputmode="numeric" min="1" max="32" step="1" required></label>
+            <button id="applyP" class="primary">Apply P</button>
+            <button id="restoreP" type="button">Restore original</button>
+          </form>
+        </details>
+        <details id="gripFeedback">
+          <summary>Gripper feedback <span class="tag" id="gripStatus" role="status"></span></summary>
+          <p class="muted" id="gripGuide"></p>
+          <button id="calibrateGripper" data-calibrate hidden></button>
+          <h3>Recent gripper moves <small class="muted">· newest first</small></h3>
+          <div id="gripHistory"></div>
+          <p class="muted">Contact alone cannot confirm a grasp. Check the image for the intended object and retention.</p>
+        </details>
+        <div class="row actions">
+          <button id="connect" form="armSettings" class="primary" disabled>Connect arm</button>
+          <button id="saveArm" type="button" hidden>Save arm settings</button>
+        </div>
+      </article>
+      <article class="settings" aria-labelledby="endpointTitle">
+        <div class="between">
+          <h2 id="endpointTitle"><span data-icon="network"></span>HTTPS tunnel</h2>
+          <span class="tag" id="tunnelBadge">Off</span>
+        </div>
+        <p class="muted">Create a public HTTPS address for AI employees and the phone camera. The dashboard stays local. Choose <strong>Stop tunnel</strong> to close the link or change providers.</p>
+        <div id="providers" role="radiogroup" aria-label="Tunnel provider">
+          <label><input type="radio" name="provider" value="cloudflare" disabled>Cloudflare<small>Checking…</small></label>
+          <label><input type="radio" name="provider" value="hostc" disabled>hostc<small>Checking…</small></label>
+        </div>
+        <div id="installs" hidden>
+          <p class="muted">Install your preferred provider, then choose <strong>Check again</strong>. If your PATH changes, restart the dashboard from that terminal.</p>
+          <div id="installCloudflare">
+            <a target="_blank" rel="noopener noreferrer">Install cloudflared ↗</a>
+            <div class="row"><code></code><button class="icon" aria-label="Copy cloudflared install command"><span data-icon="copy"></span></button></div>
+          </div>
+          <div id="installHostc">
+            <a target="_blank" rel="noopener noreferrer">Install Node.js for hostc ↗</a>
+            <div class="row"><code></code><button class="icon" aria-label="Copy Node.js install command"><span data-icon="copy"></span></button></div>
+          </div>
+        </div>
+        <p id="tunnelHint" class="muted" role="status"></p>
+        <div class="row" id="hostname" hidden><code></code><button class="icon" aria-label="Copy hostname" id="copy"><span data-icon="copy"></span></button></div>
+        <details><summary>Who can connect?</summary>
+          <p class="muted">While the server is online, anyone with the link can open the phone page. Sending frames requires pairing with your QR code. Robot access requires a role key. The manager and perception specialist can observe. The manager can also stop motion. Only Manipulation can move the arm during a grant. Learning can read tickets and add comments after motion ends.</p>
+        </details>
+        <details><summary>Connection diagnostics</summary><pre id="network"></pre></details>
+        <div class="row actions">
+          <button id="tunnel" class="primary" disabled>Start tunnel</button>
+          <button id="checkProviders"><span data-icon="refresh"></span>Check again</button>
+        </div>
+      </article>
+      <article class="checks" aria-labelledby="readinessTitle">
+        <div class="between">
+          <div class="row"><h2 id="readinessTitle">Operation readiness</h2><span class="tag" id="verification" role="status">Unchecked</span></div>
+          <button id="verify" disabled><span data-icon="refresh"></span>Verify setup</button>
+        </div>
+        <p class="muted" id="progress" aria-live="polite"></p>
+        <div id="checks">
+          <div>
+            <div class="between"><strong>Live status</strong></div>
+            <div id="liveChecks">
+              <button data-calibrate hidden></button>
+              <fieldset id="cameraActions" class="row" aria-label="Camera feed controls" hidden>
+                <button value="webcam">Computer camera</button>
+                <button value="phone">Phone camera</button>
+                <button value="">Turn off camera</button>
+              </fieldset>
+            </div>
+          </div>
+          <div>
+            <div class="between"><strong>Team setup</strong></div>
+            <div id="teamChecks"></div>
+            <aside id="functionWarning" class="warning" role="status" hidden>
+              <h3>Custom function tools detected</h3>
+              <ul></ul>
+              <p>An external app must run these tools and return results. Tasks may pause while waiting. Use MCP tools for autonomous operation.</p>
+            </aside>
+            <div id="templates" class="row" hidden>
+              <span data-icon="file"></span>
+              <div>
+                <h3>Example templates</h3>
+                <p class="muted" id="templateSummary"></p>
+              </div>
+              <button id="compareTemplates">Compare templates</button>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+</main>
+<template id="providerForm">
+  <form id="providerEditor" method="post">
+    <p>Use your OpenAI or Anthropic API key for <strong></strong>. Leave a field blank to keep its current setting.</p>
+    <div class="provider-fields"></div>
+    <div class="billing-preview" role="status"></div>
+    <p class="warning" role="alert" hidden></p>
+  </form>
+</template>
+<template id="providerRow">
+  <div>
+    <div class="between">
+      <label></label>
+      <label class="row"><input type="checkbox">Remove</label>
+    </div>
+    <input type="password" autocomplete="new-password">
+  </div>
+</template>
+<template id="previewForm">
+  <form class="move-preview">
+    <p class="muted">Compare gripper position and direction without moving the arm. Positive Z points up from the base. Tip elevation is measured from horizontal.</p>
+    <div class="row">
+      <label>Joint<select name="joint"></select></label>
+      <label><span id="targetUnit">Target</span><input name="angle" type="number" step="any" required aria-describedby="jointLimits"></label>
+    </div>
+    <p class="muted" id="jointLimits"></p>
+    <button class="primary">Calculate preview</button>
+    <div id="prediction" aria-live="polite"></div>
+    <p class="muted">This estimate does not check the path for collisions or confirm clearance.</p>
+  </form>
+</template>
+<dialog id="modal" aria-labelledby="modalTitle">
+  <div class="card-head">
+    <h2 id="modalTitle"></h2>
+    <button aria-label="Close" id="dismiss" class="icon"><span data-icon="close"></span></button>
+  </div>
+  <div id="modalBody"></div>
+  <div class="row" id="modalActions"></div>
+</dialog>
+<div role="status" id="toast" hidden></div>
+</body>
+</html>

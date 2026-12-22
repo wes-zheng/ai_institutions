@@ -4,6 +4,8 @@ Create a test organization and connect it to a remote MCP client. The examples u
 
 ## 1. Create an account and sign in
 
+> **I recommend using your own OpenAI or Anthropic API key for ongoing experiments.** Your provider bills you directly, and you can monitor usage and costs in the [OpenAI dashboard](https://platform.openai.com/usage) or [Claude Console](https://platform.claude.com/usage). You can try the team first with the 1,000 credits included with a new account.
+
 If you already have an account, start with the login request. For a new account, choose a password of at least eight characters and request an email verification code.
 
 ```sh
@@ -46,6 +48,8 @@ curl --fail-with-body --request POST 'https://api.promptfunctions.com/v1/api_key
   --data '{}'
 ```
 
+For [Robot Arm Operations](../examples/robot_arm_ops_team/README.md#connect-a-dedicated-organization), you can stop here. Use **Setup → Prompt Functions** to create or connect an organization with your user API key. Choose [Manage provider keys](../examples/robot_arm_ops_team/README.md#manage-provider-keys) whenever you're ready to switch billing.
+
 ## 3. Create a test organization
 
 ```sh
@@ -57,7 +61,16 @@ curl --fail-with-body --request POST 'https://api.promptfunctions.com/v1/organiz
 
 Save the returned `organization_id` and `manager_employee_id`. A new organization includes its designated manager and two starter playbooks for role design and playbook writing.
 
-Provider keys are optional. With the request above, employee messages use the service's model credentials and require positive account credits. To use your own credentials, supply `openai_key`, `anthropic_key`, or both when setting up the organization. Employee messages then use only those configured providers and bypass account credits.
+To switch to provider billing later, send the same endpoint your `organization_id` and one or both provider keys. For Anthropic, use `anthropic_key` with your Anthropic API key.
+
+```sh
+curl --fail-with-body --request POST 'https://api.promptfunctions.com/v1/organization' \
+  --header 'X-Api-Key: <api_key>' \
+  --header 'Content-Type: application/json' \
+  --data '{"organization_id":"<organization_id>","openai_key":"<openai_api_key>"}'
+```
+
+Employees use only the providers you configure. Omit a field to keep its key unchanged. Send an empty string to remove a key. Removing the last key returns employee runs to account credits.
 
 ## 4. Connect your MCP client
 
