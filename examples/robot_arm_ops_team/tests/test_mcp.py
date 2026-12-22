@@ -434,11 +434,11 @@ def tip_travel(plan, tip):
     return tuple(sum(step["tip_displacements_mm"][tip][axis] for step in plan) for axis in "xyz")
 
 
-async def test_readme_preview_compares_both_tips_without_authorizing_motion(station, mcp_client):
-    readme = (Path(__file__).parents[1] / "README.md").read_text(encoding="utf-8")
+async def test_documented_preview_compares_both_tips_without_authorizing_motion(station, mcp_client):
+    guide = (Path(__file__).parents[1] / "docs" / "robot-mcp.md").read_text(encoding="utf-8")
     (example,) = (
         json.loads(block.content)
-        for block in MarkdownIt().parse(readme)
+        for block in MarkdownIt().parse(guide)
         if block.type == "fence" and block.info == "json" and "compare_landmark" in block.content
     )
     async with mcp_client(station, role="perception") as client:

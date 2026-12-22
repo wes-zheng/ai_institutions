@@ -18,7 +18,7 @@ For your own hosted team, [ask the manager](examples/robot_arm_ops_team/README.m
 
 Keep a pull request focused on one change and explain how you checked it. For a procedure change, keep the role, playbook and any affected Mermaid diagram consistent. For documentation fixes, check the commands and links you touched.
 
-Follow [Verification](examples/robot_arm_ops_team/README.md#verification) to install the test dependencies. From the example directory, choose the smallest relevant check.
+Follow [Verification](examples/robot_arm_ops_team/docs/testing.md#verification) to install the test dependencies. From the example directory, choose the smallest relevant check.
 
 | Change | Offline command |
 | --- | --- |

@@ -48,7 +48,7 @@ curl --fail-with-body --request POST 'https://api.promptfunctions.com/v1/api_key
   --data '{}'
 ```
 
-For [Robot Arm Operations](../examples/robot_arm_ops_team/README.md#connect-a-dedicated-organization), you can stop here. Use **Setup → Prompt Functions** to create or connect an organization with your user API key. Choose [Manage provider keys](../examples/robot_arm_ops_team/README.md#manage-provider-keys) whenever you're ready to switch billing.
+For [Robot Arm Operations](../examples/robot_arm_ops_team/docs/setup.md#connect-a-dedicated-organization), you can stop here. Use **Setup → Prompt Functions** to create or connect an organization with your user API key. Choose [Manage provider keys](../examples/robot_arm_ops_team/docs/setup.md#manage-provider-keys) whenever you're ready to switch billing.
 
 ## 3. Create a test organization
 
